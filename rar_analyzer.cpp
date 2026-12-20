@@ -80,9 +80,44 @@ int main(int argc, char* argv[])
     cout << "Размер архива: " << fileSize << " байт" << endl;
     cout << "Сигнатура: RAR4 (корректна)" << endl;
 
-    // Первый заголовок идёт сразу после сигнатуры
-    rar_header* p_header = reinterpret_cast<rar_header*>(&rar_data[SIGNATURE_SIZE]);
-    cout << "Header type: 0x" << hex << int(p_header->header_type) << endl;
-    cout << "Header size: " << dec << int(p_header->header_size) << endl;
+    // Обход заголовков: пропускаем сигнатуру и идём от заголовка к заголовку
+    const uint8_t FILE_HEAD = 0x74;
+    const uint8_t ENDARC_HEAD = 0x7b;
+    size_t pos = SIGNATURE_SIZE;
+    int fileCount = 0;
+
+    while (pos + sizeof(rar_header) <= static_cast<size_t>(fileSize))
+    {
+        rar_header* p_header = reinterpret_cast<rar_header*>(&rar_data[pos]);
+        if (p_header->header_size < sizeof(rar_header))
+            break;
+
+        size_t dataSize = 0;
+        if (p_header->header_type == FILE_HEAD)
+        {
+            rar_header_atribut* p_attr =
+                reinterpret_cast<rar_header_atribut*>(&rar_data[pos + sizeof(rar_header)]);
+
+            // Имя лежит сразу после атрибутов: 7 + 25 = 32 байта от начала заголовка
+            string name(&rar_data[pos + 32], p_attr->NameSize);
+
+            fileCount++;
+            cout << "Файл #" << fileCount << ": " << name << endl;
+            cout << "  Сжатый размер: " << p_attr->PackSize << endl;
+            cout << "  Исходный размер: " << p_attr->UnpSize << endl;
+            cout << "  Метод: 0x" << hex << int(p_attr->Method) << endl;
+            cout << "  CRC: 0x" << hex << p_attr->FileCRC << dec << endl;
+
+            dataSize = p_attr->PackSize;   // за заголовком идут сжатые данные файла
+        }
+        else if (p_header->header_type == ENDARC_HEAD)
+        {
+            break;
+        }
+
+        pos += p_header->header_size + dataSize;
+    }
+
+    cout << "Найдено файлов: " << fileCount << endl;
     return 0;
 }

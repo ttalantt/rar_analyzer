@@ -1,0 +1,10 @@
+# Бинарники и сборка
+*.exe
+*.o
+rar_analyzer
+
+# Code::Blocks
+*.layout
+*.depend
+bin/
+obj/
